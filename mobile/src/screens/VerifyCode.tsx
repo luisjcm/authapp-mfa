@@ -1,61 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   StyleSheet, 
   Text, 
   View, 
   KeyboardAvoidingView, 
   Platform, 
-  ScrollView,
-  TouchableOpacity
+  ScrollView
 } from 'react-native';
-import * as LocalAuthentication from 'expo-local-authentication';
-import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING } from '../theme';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import { RootStackScreenProps } from '../navigation/types';
+import { verifyRequest } from '../api/auth';
 
 type Props = RootStackScreenProps<'VerifyCode'>;
 
 export default function VerifyCode({ route, navigation }: Props) {
-  const { email } = route.params;
+  const { email, challengeToken } = route.params;
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  
-  // Estado para saber si el teléfono soporta huella/reconocimiento facial
-  const [isBiometricAvailable, setIsBiometricAvailable] = useState(false);
 
-  // 1. Ahora el useEffect SOLO verifica si hay hardware, NO lanza el prompt
-  useEffect(() => {
-    const checkBiometricSupport = async () => {
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-      setIsBiometricAvailable(hasHardware && isEnrolled);
-    };
-    
-    checkBiometricSupport();
-  }, []);
-
-  const handleBiometricAuth = async () => {
-    try {
-      const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Verifica tu identidad',
-        cancelLabel: 'Cancelar',
-        disableDeviceFallback: true, // Queremos que use biometría pura aquí
-      });
-
-      if (result.success) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
-      }
-    } catch (e) {
-      console.log(e);
-    }
-  };
-
-  const handleVerifySubmit = () => {
+  const handleVerifySubmit = async () => {
     setError('');
     
     if (code.length !== 6) {
@@ -65,10 +31,13 @@ export default function VerifyCode({ route, navigation }: Props) {
 
     setIsLoading(true);
 
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await verifyRequest(challengeToken, code);
       navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
-    }, 1500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo verificar el código');
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -81,7 +50,7 @@ export default function VerifyCode({ route, navigation }: Props) {
         <View style={styles.headerContainer}>
           <Text style={styles.logoText}>Autenticador MFA</Text>
           <Text style={styles.subtitleText}>
-            Elige tu método de verificación para la cuenta:
+            Escribe el código de tu app de autenticación para:
           </Text>
           <Text style={styles.emailText}>{email}</Text>
         </View>
@@ -105,28 +74,13 @@ export default function VerifyCode({ route, navigation }: Props) {
           style={styles.buttonSpacer}
         />
 
-          
+        <Button
+          label="Volver al inicio de sesión"
+          onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })}
+          disabled={isLoading}
+          style={styles.buttonSpacer}
+        />
 
-
-
-        {/* --- OPCIÓN: BOTÓN DE BIOMETRÍA --- */}
-        {/* Solo se renderiza si el teléfono tiene un lector de huellas configurado */}
-        {isBiometricAvailable && (
-          <View style={styles.biometricSection}>
-            <Text style={styles.dividerText}>--- O VERIFICAR CON ---</Text>
-
-            <TouchableOpacity 
-              style={styles.biometricButton} 
-              onPress={handleBiometricAuth}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="finger-print" size={50} color="#60A5FA" />
-              <Text style={styles.biometricText}>Huella Digital</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -165,36 +119,5 @@ const styles = StyleSheet.create({
   },
   buttonSpacer: {
     marginTop: SPACING.xs,
-  },
-  
-  // --- Estilos nuevos para la sección de Biometría ---
-  biometricSection: {
-    alignItems: 'center',
-    marginBottom: SPACING.xl,
-  },
-  biometricButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1E293B',
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.xl,
-    borderRadius: 16,
-    width: '100%',
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  biometricText: {
-    color: '#60A5FA',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginTop: SPACING.sm,
-  },
-  dividerText: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-    marginTop: SPACING.lg,
-    marginBottom: SPACING.lg,
   },
 });

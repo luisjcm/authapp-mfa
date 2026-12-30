@@ -1,36 +1,48 @@
-# Backend de Autenticación Adaptativa (MFA Engine)
+# AuthApp MFA
 
-Este servicio implementa una arquitectura de autenticación de **"Seguridad Basada en el Comportamiento"** para la bóveda de seguridad *Mi Caja Fuerte*. El objetivo es reducir la fricción del usuario mediante una evaluación de riesgos en tiempo real antes de requerir un segundo factor (TOTP).
+App móvil (Expo) y servidor (Fastify) con acceso en dos pasos: contraseña y código TOTP (RFC 6238).
 
+## Puesta en marcha
 
-## 🧠 Arquitectura de Seguridad
+Requiere Node 22 o superior y pnpm.
 
-El flujo de autenticación opera bajo un motor de riesgo adaptativo:
+```bash
+# Servidor
+cd server
+pnpm install
+pnpm setup-user   # crea .env y muestra la clave para tu app de autenticación
+pnpm dev
 
-### 1. Evaluación de Contexto
-Al recibir una petición, el servidor captura metadatos críticos:
-- **IP Address**: Identificación de origen.
-- **User-Agent**: Detección de dispositivos (Browser vs. Expo vs. CLI/Postman).
+# App móvil
+cd ../mobile
+pnpm install
+cp .env.example .env   # pon la IP LAN del servidor
+pnpm start
+```
 
-### 2. Motor de Riesgo
-Se asigna una puntuación (`risk_score`) basada en heurísticas:
-- `+40 pts` si el origen es una herramienta automatizada (curl, Postman).
-- `+30 pts` si el dispositivo no es reconocido (no coincide con Mozilla/Expo).
+## Cómo funciona el acceso
 
-### 3. Decisión Adaptativa
-- **`ALLOW_DIRECT` (Score < 50):** El usuario accede sin fricción.
-- **`CHALLENGE_REQUIRED` (Score >= 50):** El sistema detiene el proceso y solicita un código TOTP generado dinámicamente.
+| Endpoint | Cuerpo | Respuesta |
+| --- | --- | --- |
+| `POST /api/auth/login` | `email`, `password` | `challengeToken`, válido 5 minutos |
+| `POST /api/auth/verify` | `challengeToken`, `code` | `status: success` |
 
----
+- La contraseña se guarda como hash scrypt.
+- El código solo se acepta junto al `challengeToken` del paso anterior y no se puede reutilizar.
+- Cada desafío admite 5 intentos. Con 10 fallos, la IP queda bloqueada 15 minutos.
+- El riesgo según el User-Agent se registra en el log. El segundo factor es siempre obligatorio.
 
-## 🛡️ Implementación Criptográfica
-- **TOTP:** Implementación nativa siguiendo el estándar **RFC 6238**.
-- **Seguridad:** Uso de `crypto.timingSafeEqual` para prevenir ataques de temporización.
-- **Escalabilidad:** Implementado con **Fastify**, optimizado para baja latencia (response times < 10ms).
+## Pruebas
 
-## 🚀 Endpoints Principales
+```bash
+cd server
+pnpm typecheck
+pnpm test
+```
 
-| Endpoint | Método | Descripción |
-| :--- | :--- | :--- |
-| `/api/send-email/verify` | `POST` | Evalúa el riesgo y decide si se requiere MFA. |
-| `/api/verify-otp` | `POST` | Valida el código TOTP de 6 dígitos. |
+## Limitaciones
+
+- Un solo usuario; desafíos y bloqueos viven en memoria y se pierden al reiniciar.
+- El servidor no emite sesión: la app no protege recursos remotos.
+- Usa HTTP en la red local. Para exponerlo fuera, ponlo detrás de HTTPS.
+- Las Notas Seguras se guardan sin cifrar y la bóveda muestra datos de ejemplo.

@@ -25,7 +25,6 @@ export default function Login({ navigation }: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
- // Reemplaza tu función handleLoginSubmit actual con esta:
   const handleLoginSubmit = async () => {
     setError('');
 
@@ -37,25 +36,14 @@ export default function Login({ navigation }: Props) {
     setIsLoading(true);
 
     try {
-      // Disparamos la petición real al backend en Fastify
-      const data = await loginRequest(email, password);
+      const { challengeToken } = await loginRequest(email.trim(), password);
 
-      // Evaluamos la decisión del motor de riesgo del backend
-      if (data.decision === 'CHALLENGE_REQUIRED') {
-        // Redirigimos a la pantalla de verificación enviando el email como parámetro
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'VerifyCode', params: { email } }],
-        });
-      } else {
-        // Si no pide MFA (ALLOW_DIRECT), lo mandamos directo al Home
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'Home' }],
-        });
-      }
-    } catch (err: any) {
-      setError(err.message || 'Credenciales inválidas o error de red');
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'VerifyCode', params: { email: email.trim(), challengeToken } }],
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Credenciales inválidas o error de red');
     } finally {
       setIsLoading(false);
     }
