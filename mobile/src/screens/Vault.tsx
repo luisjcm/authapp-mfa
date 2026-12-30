@@ -13,9 +13,9 @@ import Button from '../components/ui/Button';
 
 // Datos de prueba (Mocks) para armar la UI antes de conectarla al Storage
 const MOCK_PASSWORDS = [
-  { id: '1', service: 'Netflix', username: 'ljcm47@gmail.com', password: 'SuperSecretPassword123!', updatedAt: '11 Jul 2026' },
-  { id: '2', service: 'GitHub (Trabajo)', username: 'dev_luis', password: 'ghp_8x9A2k9LmPq2...3x', updatedAt: '10 Jul 2026' },
-  { id: '3', service: 'Router Wi-Fi', username: 'admin', password: 'admin1234', updatedAt: '01 Ene 2026' },
+  { id: '1', service: 'Netflix', username: 'usuario@example.com', password: 'ejemplo-no-real-1', updatedAt: '11 Jul 2026' },
+  { id: '2', service: 'GitHub (Trabajo)', username: 'dev_luis', password: 'ejemplo-no-real-2', updatedAt: '10 Jul 2026' },
+  { id: '3', service: 'Router Wi-Fi', username: 'admin', password: 'ejemplo-no-real-3', updatedAt: '01 Ene 2026' },
 ];
 
 export default function VaultScreen() {

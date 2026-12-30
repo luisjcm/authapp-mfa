@@ -1,21 +1,36 @@
 // mobile/src/api/auth.ts
 
-// Asegúrate de usar la IP LAN de tu máquina donde corre Fastify, NO localhost ni 127.0.0.1
-// porque el emulador/teléfono físico tiene su propio localhost.
-const API_URL = 'http://192.168.100.221:3000/api'; //Desde casa
-//const API_URL = 'http://192.168.59.55:3000/api'; //Desde la oficina
+// La URL del servidor se define en mobile/.env (ver .env.example).
+// En un teléfono físico usa la IP LAN de tu máquina, no localhost.
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
-export const loginRequest = async (email: string, password: string) => {
-  const response = await fetch(`${API_URL}/send-email/verify`, {
+interface ErrorResponse {
+  message?: string;
+}
+
+export interface LoginResponse {
+  challengeToken: string;
+}
+
+async function post<T>(path: string, body: Record<string, string>): Promise<T> {
+  if (!API_URL) throw new Error('Falta EXPO_PUBLIC_API_URL en mobile/.env');
+
+  const response = await fetch(`${API_URL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || 'Error al conectar con el servidor');
+    const error = (await response.json().catch(() => ({}))) as ErrorResponse;
+    throw new Error(error.message || 'Error al conectar con el servidor');
   }
 
-  return response.json();
-};
+  return (await response.json()) as T;
+}
+
+export const loginRequest = (email: string, password: string) =>
+  post<LoginResponse>('/auth/login', { email, password });
+
+export const verifyRequest = (challengeToken: string, code: string) =>
+  post<{ status: 'success' }>('/auth/verify', { challengeToken, code });

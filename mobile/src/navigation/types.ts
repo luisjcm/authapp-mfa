@@ -8,7 +8,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 //    - Si requiere algo (como el email para validar el OTP), lo tipamos explícitamente.
 export type RootStackParamList = {
   Login: undefined;
-  VerifyCode: { email: string }; 
+  VerifyCode: { email: string; challengeToken: string };
   Home: undefined;
   ManualSetup: undefined; 
   SecureNotes: undefined;

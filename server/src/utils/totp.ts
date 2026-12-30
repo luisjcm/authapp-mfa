@@ -100,58 +100,26 @@ export function generateTotpCode({
     return (binary % 10 ** digits).toString().padStart(digits, "0");
 }
 
-export function verifyTotpCode(
+/**
+ * Devuelve el intervalo de tiempo al que pertenece el código, o null si no es válido.
+ * El intervalo permite rechazar un código que ya se usó.
+ */
+export function matchTotpCounter(
     code: string,
     options: TotpOptions & { window?: number }
-): boolean {
+): number | null {
     const window = options.window ?? 1;
     const period = options.period ?? 30;
     const timestamp = options.timestamp ?? Date.now();
+    const received = Buffer.from(code);
 
     for (let i = -window; i <= window; i++) {
         const candidateTimestamp = timestamp + i * period * 1000;
-        const candidateCode = generateTotpCode({
-            ...options,
-            timestamp: candidateTimestamp,
-        });
+        const candidate = Buffer.from(generateTotpCode({ ...options, timestamp: candidateTimestamp }));
 
-        if (crypto.timingSafeEqual(Buffer.from(candidateCode), Buffer.from(code))) {
-            return true;
+        if (candidate.length === received.length && crypto.timingSafeEqual(candidate, received)) {
+            return Math.floor(candidateTimestamp / 1000 / period);
         }
     }
-    return false;
-}
-
-// ===================== Parser URI (Tesis Histórica) =====================
-
-export function parseOtpauthUri(uri: string): TotpAccount | null {
-    try {
-        const url = new URL(uri);
-        if (url.protocol !== "otpauth:" || url.hostname !== "totp") return null;
-
-        const path = decodeURIComponent(url.pathname.replace(/^\//, ""));
-        let issuerFromPath: string | undefined;
-        let label = path;
-        if (path.includes(":")) {
-            const [iss, lbl] = path.split(":");
-            issuerFromPath = iss;
-            label = lbl;
-        }
-
-        const secretRaw = url.searchParams.get("secret") || "";
-        const secret = normalizeBase32(secretRaw);
-        if (!secret) return null;
-
-        return {
-            id: crypto.randomUUID(), // Actualizado a UUID nativo
-            label,
-            issuer: url.searchParams.get("issuer") || issuerFromPath || undefined,
-            secret,
-            period: Number(url.searchParams.get("period") || 30),
-            digits: Number(url.searchParams.get("digits") || 6),
-            algorithm: (url.searchParams.get("algorithm")?.toUpperCase() || "SHA1") as TotpAlgorithm,
-        };
-    } catch {
-        return null;
-    }
+    return null;
 }
